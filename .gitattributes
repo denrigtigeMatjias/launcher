@@ -1,2 +1,7 @@
 * text=auto
 *.png binary
+
+# Scripts run by cmd.exe and PowerShell need CRLF, or cmd mis-parses them.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

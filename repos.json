@@ -28,15 +28,14 @@
     {
       "id": "victory-nvidia",
       "name": "Victory Nvidia",
-      "description": "Prebuilt NVIDIA build, run from inside the game folder",
+      "description": "NVIDIA RTX fork, built from source and started by its own play script",
       "url": "https://github.com/trustno1-coder/VIctory-NVIDIA",
       "method": {
-        "type": "copy_and_run",
-        "assets": ["victory.exe"],
-        "run": "victory.exe",
-        "args": ""
+        "type": "bat",
+        "file": "victory-nvidia.bat",
+        "args": "game_scarlett_master.exe"
       },
-      "instructions": "Pick the folder that holds game_scarlett_master.exe and press Play.\nThe launcher downloads victory.exe from the newest release, puts it beside the game and runs it there, then takes it out again when you close the game. Nothing to build."
+      "instructions": "Pick the folder that holds game_scarlett_master.exe and press Play.\nThe launcher clones the fork and runs scripts\\play-nvidia.ps1, which builds the layer the first time (a few minutes). NVIDIA's DLSS files, about 70 MB, are fetched once from NVIDIA's own GitHub. Needs Rust and the MSVC build tools."
     },
     {
       "id": "victory-4gb",
