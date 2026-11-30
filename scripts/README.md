@@ -35,7 +35,7 @@ The clone is the launcher's job; the script does the rest.
 | --- | --- |
 | `%GAME_DIR%` | the game folder picked in the launcher |
 | `%REPO_DIR%` | the clone, which is also the working folder |
-| `%1`, `%2`… | whatever `args` says, with `{game_dir}`, `{repo_dir}` and `{profile}` filled in |
+| `%1`, `%2`… | whatever `args` says, with `{game_dir}` and `{repo_dir}` filled in |
 
 A repo that reads its own variable (VIctory wants `VICTORY_GAME_DIR`) gets it
 from a line in the script: `set "VICTORY_GAME_DIR=%GAME_DIR%"`.

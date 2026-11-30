@@ -7,7 +7,6 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 
 use crate::fetch;
-use crate::model::Profile;
 use crate::repos::{self, Method, Repo};
 
 /// Split an argument string the way a Windows user would type it: spaces
@@ -109,22 +108,20 @@ pub struct Plan {
     pub copies: Vec<Copy>,
 }
 
-/// Work out what to run for `profile` from its repo's method.
+/// Work out what to run to start `game` with `repo`.
 ///
 /// The repo's files are wherever [`fetch`] put them, so this expects
 /// [`fetch::ensure`] to have run. The program gets `GAME_DIR` and `REPO_DIR`,
-/// and `{game_dir}`, `{repo_dir}`, `{profile}` and variables like `%APPDATA%`
+/// and `{game_dir}`, `{repo_dir}` and variables like `%APPDATA%`
 /// are filled in wherever the method uses them.
-pub fn plan(profile: &Profile, repos: &[Repo]) -> Result<Plan> {
-    let repo = repos
-        .iter()
-        .find(|r| r.id == profile.repo_id)
-        .ok_or_else(|| anyhow::anyhow!("Pick a repo for '{}'", profile.name))?;
-
-    let game_dir_s = profile.game_dir.trim();
+pub fn plan(game_dir_s: &str, repo: &Repo) -> Result<Plan> {
+    let game_dir_s = game_dir_s.trim();
     let game_dir = PathBuf::from(game_dir_s);
-    if game_dir_s.is_empty() || !game_dir.is_dir() {
-        bail!("Pick the game folder for '{}'", profile.name);
+    if game_dir_s.is_empty() {
+        bail!("Pick the game folder first");
+    }
+    if !game_dir.is_dir() {
+        bail!("The game folder is not there: {game_dir_s}");
     }
     let repo_dir = fetch::repo_dir(&repo.url);
     let repo_dir_s = repo_dir.to_string_lossy().into_owned();
@@ -136,8 +133,7 @@ pub fn plan(profile: &Profile, repos: &[Repo]) -> Result<Plan> {
     let fill = |s: &str| {
         let s = s
             .replace("{game_dir}", game_dir_s)
-            .replace("{repo_dir}", &repo_dir_s)
-            .replace("{profile}", &profile.name);
+            .replace("{repo_dir}", &repo_dir_s);
         expand_env(&s, &env)
     };
     let fill_args = |s: &str| split_args(s).iter().map(|a| fill(a)).collect::<Vec<_>>();
@@ -236,17 +232,17 @@ pub fn undo_copies(restores: &[Restore]) {
     }
 }
 
-/// Start the profile. When the game exits, anything copied into the game
-/// folder is taken out again and `on_exit` is called with its exit code
-/// (`None` if it was stopped by a signal). With `wait` this blocks until
-/// then, otherwise a background thread waits.
+/// Start the game in `game_dir` with `repo`. When it exits, anything copied
+/// into the game folder is taken out again and `on_exit` is called with its
+/// exit code (`None` if it was stopped by a signal). With `wait` this blocks
+/// until then, otherwise a background thread waits.
 pub fn launch(
-    profile: &Profile,
-    repos: &[Repo],
+    game_dir: &str,
+    repo: &Repo,
     wait: bool,
     on_exit: impl FnOnce(Option<i32>) + Send + 'static,
 ) -> Result<()> {
-    let plan = plan(profile, repos)?;
+    let plan = plan(game_dir, repo)?;
     let restores = do_copies(&plan.copies)?;
 
     let mut cmd = Command::new(&plan.program);
@@ -360,16 +356,14 @@ mod tests {
     }
 
     #[test]
-    fn plan_needs_a_repo_a_game_folder_and_its_files() {
-        assert!(plan(&Profile::default(), &[]).is_err());
-        let repos = vec![repo("b", Method::Bat { file: "nothing-here.bat".into(), args: String::new() })];
-        // the right repo, but no game folder yet
-        let p = Profile { repo_id: "b".into(), ..Profile::named("R") };
-        assert!(plan(&p, &repos).is_err());
+    fn plan_needs_a_game_folder_and_the_repo_files() {
+        let repo = repo("b", Method::Bat { file: "nothing-here.bat".into(), args: String::new() });
+        // no game folder yet
+        assert!(plan("", &repo).is_err());
         // a game folder, but the script it names is in no scripts folder
         let dir = tempfile::tempdir().unwrap();
-        let p = Profile { game_dir: dir.path().to_string_lossy().into(), ..p };
-        assert!(plan(&p, &repos).is_err());
+        let game = dir.path().to_string_lossy().into_owned();
+        assert!(plan(&game, &repo).is_err());
     }
 
     /// Both methods, with the files where [`fetch`] would have put them.
@@ -390,17 +384,11 @@ mod tests {
         std::fs::create_dir_all(&scripts).unwrap();
         std::fs::write(scripts.join("start.bat"), "echo \"$GAME_DIR|$REPO_DIR|$1|$2\" > \"$GAME_DIR/bat.txt\"").unwrap();
 
-        let repos = vec![
-            repo("b", Method::Bat { file: "start.bat".into(), args: "\"{game_dir}\" {profile}".into() }),
-            repo(
-                "c",
-                Method::CopyAndRun {
-                    assets: vec!["run.sh".into()],
-                    run: "run.sh".into(),
-                    args: String::new(),
-                },
-            ),
-        ];
+        let bat = repo("b", Method::Bat { file: "start.bat".into(), args: "\"{game_dir}\" {repo_dir}".into() });
+        let release = repo(
+            "c",
+            Method::CopyAndRun { assets: vec!["run.sh".into()], run: "run.sh".into(), args: String::new() },
+        );
         // the cloned repo, and the downloaded release asset
         let cloned = fetch::repo_dir("https://github.com/test/b");
         std::fs::create_dir_all(&cloned).unwrap();
@@ -408,30 +396,23 @@ mod tests {
         std::fs::create_dir_all(&downloaded).unwrap();
         std::fs::write(downloaded.join("run.sh"), "new").unwrap();
 
-        let mut p = Profile {
-            repo_id: "b".into(),
-            game_dir: game.to_string_lossy().into(),
-            ..Profile::named("R")
-        };
+        let title = game.to_string_lossy().into_owned();
 
         let (tx, rx) = std::sync::mpsc::channel();
-        launch(&p, &repos, true, move |code| tx.send(code).unwrap()).unwrap();
+        launch(&title, &bat, true, move |code| tx.send(code).unwrap()).unwrap();
         assert_eq!(rx.recv().unwrap(), Some(0));
         let (g, r) = (game.to_string_lossy(), cloned.to_string_lossy());
-        assert_eq!(std::fs::read_to_string(game.join("bat.txt")).unwrap().trim(), format!("{g}|{r}|{g}|R"));
+        assert_eq!(std::fs::read_to_string(game.join("bat.txt")).unwrap().trim(), format!("{g}|{r}|{g}|{r}"));
 
-        p.repo_id = "c".into();
-        let plan = plan(&p, &repos).unwrap();
+        let plan = plan(&title, &release).unwrap();
         assert_eq!(plan.program, game.join("run.sh"));
         assert_eq!(plan.copies, vec![Copy { from: downloaded.join("run.sh"), to: game.join("run.sh") }]);
         do_copies(&plan.copies).unwrap();
         assert_eq!(std::fs::read_to_string(game.join("run.sh")).unwrap(), "new");
         assert_eq!(std::fs::read_to_string(game.join("run.sh.launcher-backup")).unwrap(), "old");
 
-        // nothing downloaded yet, and an id that is not in the list
+        // nothing downloaded yet
         std::fs::remove_file(downloaded.join("run.sh")).unwrap();
-        assert!(plan(&p, &repos).is_err());
-        p.repo_id = "missing".into();
-        assert!(plan(&p, &repos).is_err());
+        assert!(plan(&title, &release).is_err());
     }
 }

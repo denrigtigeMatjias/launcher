@@ -12,12 +12,12 @@ mod ui;
 use std::process::ExitCode;
 
 const USAGE: &str = "\
-Launcher: switch between launch profiles of your games.
+Launcher: start your game with any repo from the repo list.
 
 Usage:
   gamelauncher                          open the window
-  gamelauncher list                     list games and profiles
-  gamelauncher run <game> [profile]     launch (default profile if none given)
+  gamelauncher list                     list the repos, and the game folder
+  gamelauncher run [repo-id]            launch (the repo last used if none given)
   gamelauncher update [repo-id]         re-download repos (all of them if none given)";
 
 fn main() -> ExitCode {
@@ -40,45 +40,42 @@ fn fail(msg: String) -> ExitCode {
     ExitCode::FAILURE
 }
 
-/// Download whatever the profile's repo needs, if it is not here yet.
-fn fetch_for(profile: &model::Profile, repos: &[repos::Repo]) -> anyhow::Result<()> {
-    let Some(repo) = repos.iter().find(|r| r.id == profile.repo_id) else {
-        anyhow::bail!("'{}' has no repo set. Open the launcher and pick one.", profile.name);
-    };
-    fetch::ensure(repo, false, &|line| println!("{line}"))?;
-    Ok(())
-}
-
 fn cli(args: &[String]) -> anyhow::Result<ExitCode> {
     match args[0].as_str() {
         "list" => {
-            let library = storage::load()?;
-            if library.games.is_empty() {
-                println!("No games yet. Run gamelauncher without arguments to add some.");
-            }
-            for game in &library.games {
-                println!("{}", game.name);
-                let default = game.default_index();
-                for (i, p) in game.profiles.iter().enumerate() {
-                    println!("  - {}{}", p.name, if Some(i) == default { " (default)" } else { "" });
-                }
+            let settings = storage::load()?;
+            let repos = repos::load().0;
+            let dir = settings.game_dir.trim();
+            println!("Game folder: {}", if dir.is_empty() { "not set yet" } else { dir });
+            for repo in &repos {
+                let last = if settings.was_last(&repo.id) { "  (last played)" } else { "" };
+                println!("  - {} [{}]{last}", repo.name, repo.id);
             }
             Ok(ExitCode::SUCCESS)
         }
         "run" => {
-            let Some(game_name) = args.get(1) else { anyhow::bail!("Usage: gamelauncher run <game> [profile]") };
-            let library = storage::load()?;
-            let game = library.game(game_name).ok_or_else(|| anyhow::anyhow!("No game named '{game_name}'"))?;
-            let profile = match args.get(2) {
-                Some(p) => game.profile(p).ok_or_else(|| anyhow::anyhow!("{} has no profile named '{p}'", game.name))?,
-                None => game.default().ok_or_else(|| anyhow::anyhow!("{} has no profiles", game.name))?,
-            };
+            let mut settings = storage::load()?;
             let repos = repos::load().0;
-            fetch_for(profile, &repos)?;
+            let wanted = match args.get(1) {
+                Some(id) => id.as_str(),
+                None if !settings.last_repo.is_empty() => &settings.last_repo,
+                None => anyhow::bail!("Nothing played yet. Name a repo: gamelauncher run <repo-id>"),
+            };
+            let repo = repos
+                .iter()
+                .find(|r| r.id == wanted)
+                .ok_or_else(|| anyhow::anyhow!("No repo with id '{wanted}'. Try: gamelauncher list"))?;
+
+            fetch::ensure(repo, false, &|line| println!("{line}"))?;
             let (tx, rx) = std::sync::mpsc::channel();
-            launch::launch(profile, &repos, true, move |code| {
+            launch::launch(&settings.game_dir, repo, true, move |code| {
                 let _ = tx.send(code);
             })?;
+            // remember it the way the window does
+            if settings.last_repo != repo.id {
+                settings.last_repo = repo.id.clone();
+                let _ = storage::save(&settings);
+            }
             Ok(ExitCode::from(rx.recv()?.unwrap_or(0).clamp(0, 255) as u8))
         }
         "update" => {
