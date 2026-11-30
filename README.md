@@ -1,24 +1,20 @@
 # Launcher
 
-A fast, native desktop launcher for switching between launch profiles of games
-you own or are making. Written in Rust with [egui](https://github.com/emilk/egui).
+A fast, native desktop launcher for starting the game you own with any of the
+repos that run it. Written in Rust with [egui](https://github.com/emilk/egui).
 
 ![Screenshot](docs/screenshot.png)
 
-Each game has any number of profiles, and switching is one click. A profile is
-two choices:
-
-- **Game folder**: where the game is installed.
-- **Repo**: picked from a dropdown of the built-in list, with its instructions
-  shown under it.
+The whole window is one page: **the folder your game is in**, and under it a
+card for every repo in [`repos.json`](repos.json), each with its own Play
+button. Switching between them is one click, with nothing to set up per repo.
 
 The launcher fetches the repo itself. The first Play clones it or downloads its
 newest release into the launcher's own folder; later Plays start straight away,
-with no network. **Update** next to the dropdown fetches it again. How a repo
-starts a game is set per repo in [`repos.json`](repos.json), never in the
-window.
+with no network. **Update** on a card fetches it again. How a repo starts the
+game is set per repo in `repos.json`, never in the window.
 
-The ★ profile is the game's default. Changes save automatically.
+The ★ card is the repo it last started with. Changes save automatically.
 
 ## Build
 
@@ -48,7 +44,7 @@ into the program. Each entry looks like this:
 }
 ```
 
-- `id`: saved in profiles, so keep it the same once people use it. Must be unique.
+- `id`: saved in your settings, so keep it the same once people use it. Must be unique.
 - `name`: shown in the dropdown.
 - `description`: one line next to the name in the dropdown. Say what the repo
   is, not how it starts — picking a repo is not picking a method. Left out,
@@ -74,7 +70,7 @@ folder, so the next Play does not download it again. If the launcher is closed
 while the game is still running the clean-up is missed, and the backup is left
 in place — the next Play restores it rather than overwriting it.
 
-`{game_dir}`, `{repo_dir}` and `{profile}`, and variables like `%APPDATA%` or
+`{game_dir}` and `{repo_dir}`, and variables like `%APPDATA%` or
 `$HOME`, work in `file`, `run` and `args`, and the program gets `GAME_DIR` and
 `REPO_DIR` environment variables. `REPO_DIR` is the launcher's folder for that
 repo.
@@ -95,14 +91,14 @@ what a script gets and a worked example.
 
 ```
 gamelauncher list
-gamelauncher run "My Game"              # default profile, fetching first if needed
-gamelauncher run "My Game" "Modded"     # a specific profile
+gamelauncher run                        # the repo it last used, fetching first if needed
+gamelauncher run my-tool                # a particular repo, by id
 gamelauncher update                     # re-download every repo
 gamelauncher update my-tool             # re-download one
 ```
 
-To make a desktop shortcut for one profile, point it at
-`gamelauncher.exe run "My Game" "Modded"`.
+To make a desktop shortcut that always starts one repo, point it at
+`gamelauncher.exe run my-tool`.
 
 ## Where settings live
 
@@ -112,7 +108,7 @@ for a portable setup.
 
 | | |
 | --- | --- |
-| `library.json` | your games and their profiles |
+| `settings.json` | your game folder, and the repo it last used |
 | `repos.json` | your repo list, replacing the built-in one |
 | `scripts\` | the `.bat` files for the `bat` method |
 | `repos\<repo>\` | what the launcher cloned or downloaded |
@@ -122,6 +118,10 @@ entries pointing at the same repo share one clone — and one `target` folder
 for anything built from source. Deleting one is safe: the next Play fetches it
 again. So is interrupting a download: a fetch only counts as finished once the
 launcher has written its stamp file.
+
+An older `library.json`, from when the launcher kept a list of games, is read
+once: its first game's folder becomes the game folder, and `settings.json` is
+written beside it. The old file is left where it is.
 
 ## Icons
 

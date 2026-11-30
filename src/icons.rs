@@ -22,16 +22,9 @@ pub struct Icon {
     plain: &'static str,
 }
 
-/// No icon, for buttons that are text only.
-pub const NONE: Icon = Icon { glyph: "", plain: "" };
 pub const GAME: Icon = Icon { glyph: "\u{E7FC}", plain: "#" };
 pub const PLAY: Icon = Icon { glyph: "\u{E768}", plain: ">" };
-pub const ADD: Icon = Icon { glyph: "\u{E710}", plain: "+" };
-pub const BACK: Icon = Icon { glyph: "\u{E72B}", plain: "<" };
-pub const STAR: Icon = Icon { glyph: "\u{E734}", plain: "*" };
 pub const STAR_FILL: Icon = Icon { glyph: "\u{E735}", plain: "*" };
-pub const DUPLICATE: Icon = Icon { glyph: "\u{E8C8}", plain: "" };
-pub const DELETE: Icon = Icon { glyph: "\u{E74D}", plain: "" };
 pub const OPEN_IN_NEW: Icon = Icon { glyph: "\u{E8A7}", plain: "^" };
 pub const DOT: Icon = Icon { glyph: "\u{E91F}", plain: "o" };
 pub const REFRESH: Icon = Icon { glyph: "\u{E72C}", plain: "" };

@@ -28,15 +28,26 @@
     {
       "id": "victory-nvidia",
       "name": "Victory Nvidia",
-      "description": "Prebuilt NVIDIA build, run from inside the game folder",
+      "description": "NVIDIA RTX fork, built from source and started by its own play script",
       "url": "https://github.com/trustno1-coder/VIctory-NVIDIA",
       "method": {
-        "type": "copy_and_run",
-        "assets": ["victory.exe"],
-        "run": "victory.exe",
+        "type": "bat",
+        "file": "victory-nvidia.bat",
+        "args": "game_scarlett_master.exe"
+      },
+      "instructions": "Pick the folder that holds game_scarlett_master.exe and press Play.\nThe launcher clones the fork and runs scripts\\play-nvidia.ps1, which builds the layer the first time (a few minutes). NVIDIA's DLSS files, about 70 MB, are fetched once from NVIDIA's own GitHub. Needs Rust and the MSVC build tools."
+    },
+    {
+      "id": "foxhound",
+      "name": "Foxhound",
+      "description": "NVIDIA RTX fork that brings a settings window of its own",
+      "url": "https://github.com/readmet3xt-lab/foxhound",
+      "method": {
+        "type": "bat",
+        "file": "foxhound.bat",
         "args": ""
       },
-      "instructions": "Pick the folder that holds game_scarlett_master.exe and press Play.\nThe launcher downloads victory.exe from the newest release, puts it beside the game and runs it there, then takes it out again when you close the game. Nothing to build."
+      "instructions": "Pick the folder that holds your copy of the title and press Play.\nThe launcher clones foxhound and builds both halves of it, Foxhound.exe and victory.exe (10 to 15 minutes the first time, quick after that). Foxhound's own window then opens with your game folder already filled in: resolution, DLSS, frame generation, VRAM limit and frame rate are chosen there, and its Play button starts the game.\nDLSS and frame generation stay greyed out until it knows where NVIDIA's Streamline SDK is (NVIDIA's licence keeps it out of the repo): unpack streamline-sdk-v2.14.16.zip from github.com/NVIDIA-RTX/Streamline/releases and point its \"Streamline folder\" row at it, once. Needs Rust and the MSVC build tools.\nTo skip that window and start the game straight away with the settings it saved, put --play in this entry's args."
     },
     {
       "id": "victory-4gb",

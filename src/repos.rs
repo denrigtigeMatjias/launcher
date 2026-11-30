@@ -82,7 +82,7 @@ pub struct Repo {
 }
 
 impl Repo {
-    /// The line beside the name in the repo dropdown.
+    /// The line under the name on the repo's card.
     pub fn summary(&self) -> String {
         if self.description.trim().is_empty() {
             self.method.describe()
