@@ -11,13 +11,14 @@ On Play the launcher clones that repo into its own folder, then runs the named
 script **from here**, with the clone as the working folder. Drop your scripts
 in this folder and name them in `repos.json`.
 
-The three worked examples here each do by hand what you would type yourself:
+The worked examples here each do by hand what you would type yourself:
 
 | Script | For | What it adds to the clone |
 | --- | --- | --- |
 | [`victory.bat`](victory.bat) | cool_fox | `cargo build --release`, `VICTORY_GAME_DIR`, then one of the repo's `Play-*.cmd` |
 | [`victory-belobug.bat`](victory-belobug.bat) | Belobug AMD fork | `victory.toml`, a `diag` build, then `scripts\play.ps1 -Exe` |
 | [`victory-nvidia.bat`](victory-nvidia.bat) | NVIDIA RTX fork | `victory.toml`, NVIDIA's DLSS files once, then `scripts\play-nvidia.ps1 -Exe` (which builds the layer itself) |
+| [`foxhound.bat`](foxhound.bat) | foxhound | `scripts\build-launcher.ps1 -Package`, then its own `Foxhound.exe --game` |
 
 ```
 git clone https://git.gtahub.st/github/DoubleGhosty--cool_fox.git
